@@ -1,0 +1,49 @@
+name: Local AI developer
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [scan, fix, build]
+        default: scan
+      task:
+        description: Task (no secrets)
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  agent:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install local model runtime
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          curl --retry 15 --retry-connrefused --retry-delay 2 -fsS http://127.0.0.1:11434/api/tags
+          ollama pull qwen2.5-coder:3b
+          npm install -g opencode-ai
+      - name: Run isolated agent
+        env:
+          TASK: ${{ inputs.task }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/results"
+          if [ "$MODE" = scan ]; then
+            export OPENCODE_CONFIG_CONTENT='{"permission":{"edit":"deny","bash":"deny","webfetch":"deny"}}'
+          fi
+          opencode run --model ollama/qwen2.5-coder:3b "Mode: $MODE. $TASK. Never modify workflows, credentials or deployment settings. Report tests needed." | tee "$RUNNER_TEMP/results/report.txt"
+          git add -N -- .
+          git diff --binary > "$RUNNER_TEMP/results/proposed.patch"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ai-review
+          path: ${{ runner.temp }}/results/
