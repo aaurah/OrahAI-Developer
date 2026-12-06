@@ -1,0 +1,4 @@
+const $=id=>document.getElementById(id);
+async function refresh(){try{const h=await fetch('/api/health').then(r=>r.json());$('health').textContent=(h.ollamaReady?'Ollama online · ':'Ollama offline · ')+h.model;const jobs=await fetch('/api/jobs').then(r=>r.json());$('jobs').replaceChildren(...jobs.map(j=>{const a=document.createElement('article'),h=document.createElement('h3'),p=document.createElement('pre');h.textContent=j.mode+' · '+j.status;p.textContent=j.output||'Waiting for model…';a.append(h,p);return a;}));}catch{$('health').textContent='Backend unavailable';}}
+$('run').onclick=async()=>{try{const r=await fetch('/api/jobs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:$('mode').value,prompt:$('prompt').value})});const j=await r.json();$('message').textContent=r.ok?'Task accepted':j.error;refresh();}catch{$('message').textContent='Backend unavailable';}};
+refresh();setInterval(refresh,4000);
