@@ -7,6 +7,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm test
       - run: python3 -m json.tool opencode.json > /dev/null
       - run: test -s preview/index.html && test -s README.md
       - uses: actions/upload-artifact@v4
